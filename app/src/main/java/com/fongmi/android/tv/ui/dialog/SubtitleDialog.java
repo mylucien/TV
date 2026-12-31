@@ -68,24 +68,38 @@ public final class SubtitleDialog extends BaseDialog {
         binding.reset.setOnClickListener(this::onReset);
     }
 
+    private float bottomPadding() {
+        float value = Setting.getSubtitleBottomPadding();
+        return value != 0 ? value : SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION;
+    }
+
+    private float textSize() {
+        float value = Setting.getSubtitleTextSize();
+        return value != 0 ? value : SubtitleView.DEFAULT_TEXT_SIZE_FRACTION;
+    }
+
     private void onUp(View view) {
-        subtitleView.addBottomPadding(0.005f);
-        Setting.putSubtitleBottomPadding(subtitleView.getBottomPadding());
+        float value = bottomPadding() + 0.005f;
+        Setting.putSubtitleBottomPadding(value);
+        subtitleView.setBottomPaddingFraction(value);
     }
 
     private void onDown(View view) {
-        subtitleView.subBottomPadding(0.005f);
-        Setting.putSubtitleBottomPadding(subtitleView.getBottomPadding());
+        float value = Math.max(0f, bottomPadding() - 0.005f);
+        Setting.putSubtitleBottomPadding(value);
+        subtitleView.setBottomPaddingFraction(value);
     }
 
     private void onLarge(View view) {
-        subtitleView.addTextSize(0.002f);
-        Setting.putSubtitleTextSize(subtitleView.getTextSize());
+        float value = textSize() + 0.002f;
+        Setting.putSubtitleTextSize(value);
+        subtitleView.setFractionalTextSize(value);
     }
 
     private void onSmall(View view) {
-        subtitleView.subTextSize(0.002f);
-        Setting.putSubtitleTextSize(subtitleView.getTextSize());
+        float value = Math.max(0f, textSize() - 0.002f);
+        Setting.putSubtitleTextSize(value);
+        subtitleView.setFractionalTextSize(value);
     }
 
     private void onReset(View view) {
