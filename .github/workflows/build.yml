@@ -1,0 +1,53 @@
+name: Build OK TV Debug APK
+
+on:
+  push:
+    branches:
+      - release
+      - "fix/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK platform 35
+        run: |
+          set +o pipefail
+          SDKMANAGER=$(ls "$ANDROID_SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          echo "Using sdkmanager: $SDKMANAGER"
+          "$SDKMANAGER" --version
+          { yes | "$SDKMANAGER" --licenses > /dev/null 2>&1; } || true
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;34.0.0" "platform-tools"
+
+      - name: List assemble tasks
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:tasks --all --no-daemon 2>&1 | grep -E '^assemble' | head -40 || true
+
+      - name: Build debug APK (leanback/java/arm64)
+        run: |
+          ./gradlew assembleLeanbackJavaArm64_v8aDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ok-tv-debug-apk
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
