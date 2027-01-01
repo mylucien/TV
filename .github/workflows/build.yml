@@ -1,4 +1,4 @@
-name: Build OK TV Debug APK
+name: Build OK TV Release APK
 
 on:
   push:
@@ -9,6 +9,12 @@ on:
 
 permissions:
   contents: read
+
+env:
+  KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+  KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+  KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+  KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
 jobs:
   build:
@@ -35,19 +41,29 @@ jobs:
           { yes | "$SDKMANAGER" --licenses > /dev/null 2>&1; } || true
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;34.0.0" "platform-tools"
 
-      - name: List assemble tasks
+      - name: Prepare signing keystore
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "KEYSTORE_BASE64 secret is missing"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/ok-tv.keystore"
+          echo "keystore ready: $(wc -c < "$GITHUB_WORKSPACE/ok-tv.keystore") bytes"
+
+      - name: Build signed release APK (leanback/java/arm64)
         run: |
           chmod +x gradlew
-          ./gradlew :app:tasks --all --no-daemon 2>&1 | grep -E '^assemble' | head -40 || true
-
-      - name: Build debug APK (leanback/java/arm64)
-        run: |
-          ./gradlew assembleLeanbackJavaArm64_v8aDebug --no-daemon --stacktrace
+          ./gradlew assembleLeanbackJavaArm64_v8aRelease \
+            -Pandroid.injected.signing.store.file="$GITHUB_WORKSPACE/ok-tv.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD" \
+            --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ok-tv-debug-apk
+          name: ok-tv-release-apk
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
