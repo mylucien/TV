@@ -60,6 +60,7 @@ import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.ui.presenter.ChannelPresenter;
 import com.fongmi.android.tv.ui.presenter.EpgDataPresenter;
 import com.fongmi.android.tv.ui.presenter.GroupPresenter;
+import com.fongmi.android.tv.utils.LineMemory;
 import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
@@ -88,6 +89,7 @@ public class LiveActivity extends BaseActivity implements Clock.Callback, GroupP
     private List<Group> mHides;
     private Players mPlayers;
     private Channel mChannel;
+    private boolean mRemembered;
     private View mOldView;
     private Group mGroup;
     private Runnable mR0;
@@ -134,7 +136,9 @@ public class LiveActivity extends BaseActivity implements Clock.Callback, GroupP
     }
 
     private int getTimeout() {
-        return getHome().isEmpty() ? Constant.TIMEOUT_PLAY : getHome().getTimeout();
+        if (!getHome().isEmpty() && getHome().hasTimeout()) return getHome().getTimeout();
+        boolean hasNext = mChannel != null && !mChannel.isOnly() && (mRemembered || !mChannel.isLast());
+        return hasNext && Setting.isChange() ? Constant.TIMEOUT_PLAY_LINE : Constant.TIMEOUT_PLAY;
     }
 
     @Override
@@ -653,6 +657,7 @@ public class LiveActivity extends BaseActivity implements Clock.Callback, GroupP
         setArtwork(item.getLogo());
         App.post(mR0, 100);
         mChannel = item;
+        mRemembered = LineMemory.restore(getHome().getName(), item);
         setPlayerView();
         showInfo();
     }
@@ -801,6 +806,7 @@ public class LiveActivity extends BaseActivity implements Clock.Callback, GroupP
                 setMetadata();
                 hideProgress();
                 mPlayers.reset();
+                LineMemory.save(getHome().getName(), mChannel);
                 setTrackVisible(true);
                 mBinding.widget.size.setText(mPlayers.getSizeText());
                 mBinding.display.size.setText(mPlayers.getSizeText());
@@ -872,7 +878,14 @@ public class LiveActivity extends BaseActivity implements Clock.Callback, GroupP
 
     private void startFlow() {
         if (!Setting.isChange()) return;
-        if (!mChannel.isLast()) {
+        if (mRemembered) {
+            // 記住的線路失效：忘掉它，從第一條重新嘗試
+            mRemembered = false;
+            LineMemory.forget(getHome().getName(), mChannel);
+            mChannel.setLine(0);
+            showInfo();
+            fetch();
+        } else if (!mChannel.isLast()) {
             nextLine(true);
         } else if (isGone(mBinding.recycler)) {
             mChannel.setLine(0);
@@ -907,6 +920,7 @@ public class LiveActivity extends BaseActivity implements Clock.Callback, GroupP
 
     private void prevLine() {
         if (mChannel == null || mChannel.isOnly()) return;
+        mRemembered = false;
         mChannel.prevLine();
         showInfo();
         fetch();
@@ -914,6 +928,7 @@ public class LiveActivity extends BaseActivity implements Clock.Callback, GroupP
 
     private void nextLine(boolean show) {
         if (mChannel == null || mChannel.isOnly()) return;
+        mRemembered = false;
         mChannel.nextLine();
         if (show) showInfo();
         else setInfo();

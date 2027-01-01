@@ -226,6 +226,10 @@ public class Live {
         return type == null ? 0 : type;
     }
 
+    public boolean hasTimeout() {
+        return timeout != null;
+    }
+
     public Integer getTimeout() {
         return timeout == null ? Constant.TIMEOUT_PLAY : Math.max(timeout, 1) * 1000;
     }
