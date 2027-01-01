@@ -65,6 +65,10 @@ public class Live {
     private String epg;
 
     @Ignore
+    @SerializedName("timezone")
+    private String timezone;
+
+    @Ignore
     @SerializedName("ua")
     private String ua;
 
@@ -190,6 +194,18 @@ public class Live {
 
     public void setEpg(String epg) {
         this.epg = epg;
+    }
+
+    public String getTimeZone() {
+        return TextUtils.isEmpty(timezone) ? "" : timezone;
+    }
+
+    public java.time.ZoneId getZoneId() {
+        try {
+            return getTimeZone().isEmpty() ? java.time.ZoneId.systemDefault() : java.time.ZoneId.of(getTimeZone());
+        } catch (Exception ignored) {
+            return java.time.ZoneId.systemDefault();
+        }
     }
 
     public String getUa() {
