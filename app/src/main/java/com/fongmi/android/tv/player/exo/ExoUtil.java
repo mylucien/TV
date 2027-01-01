@@ -35,12 +35,15 @@ import java.util.Map;
 public class ExoUtil {
 
     public static LoadControl buildLoadControl() {
-        return new DefaultLoadControl();
+        // 设置里的“缓冲”(1~15) = 起播前需缓冲的秒数；卡顿后恢复播放至少缓冲 5 秒
+        int start = Setting.getBuffer() * 1000;
+        int rebuffer = Math.max(start * 2, DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS);
+        return new DefaultLoadControl.Builder().setBufferDurationsMs(DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, start, rebuffer).build();
     }
 
-    public static TrackSelector buildTrackSelector() {
+    public static TrackSelector buildTrackSelector(boolean live) {
         DefaultTrackSelector trackSelector = new DefaultTrackSelector(App.get());
-        trackSelector.setParameters(trackSelector.buildUponParameters().setPreferredTextLanguage(Locale.getDefault().getISO3Language()).setForceHighestSupportedBitrate(true).setTunnelingEnabled(Setting.isTunnel()));
+        trackSelector.setParameters(trackSelector.buildUponParameters().setPreferredTextLanguage(Locale.getDefault().getISO3Language()).setForceHighestSupportedBitrate(!live).setTunnelingEnabled(Setting.isTunnel()));
         return trackSelector;
     }
 

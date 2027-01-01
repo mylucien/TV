@@ -151,7 +151,7 @@ public class LiveActivity extends BaseActivity implements Clock.Callback, GroupP
     protected void initView() {
         mClock = Clock.create(Arrays.asList(mBinding.widget.clock, mBinding.display.clock));
         mKeyDown = CustomKeyDownLive.create(this);
-        mPlayers = Players.create(this);
+        mPlayers = Players.create(this).live();
         mHides = new ArrayList<>();
         mR0 = this::setActivated;
         mR1 = this::hideControl;

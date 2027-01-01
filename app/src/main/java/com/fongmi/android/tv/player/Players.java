@@ -7,6 +7,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaControllerCompat;
 import android.support.v4.media.session.MediaSessionCompat;
@@ -94,6 +95,9 @@ public class Players implements Player.Listener, IMediaPlayer.Listener, ParseCal
     private int count;
     private int player;
     private int retry;
+    private boolean live;
+    private int behind;
+    private long behindTime;
 
     public static Players create(Activity activity) {
         Players player = new Players(activity);
@@ -143,6 +147,11 @@ public class Players implements Player.Listener, IMediaPlayer.Listener, ParseCal
         MediaControllerCompat.setMediaController(activity, session.getController());
     }
 
+    public Players live() {
+        this.live = true;
+        return this;
+    }
+
     public void init(PlayerView exo, IjkVideoView ijk) {
         releaseExo();
         releaseIjk();
@@ -151,7 +160,7 @@ public class Players implements Player.Listener, IMediaPlayer.Listener, ParseCal
     }
 
     private void initExo(PlayerView view) {
-        exoPlayer = new ExoPlayer.Builder(App.get()).setLoadControl(ExoUtil.buildLoadControl()).setTrackSelector(ExoUtil.buildTrackSelector()).setRenderersFactory(ExoUtil.buildRenderersFactory(decode)).setMediaSourceFactory(ExoUtil.buildMediaSourceFactory()).build();
+        exoPlayer = new ExoPlayer.Builder(App.get()).setLoadControl(ExoUtil.buildLoadControl()).setTrackSelector(ExoUtil.buildTrackSelector(live)).setRenderersFactory(ExoUtil.buildRenderersFactory(decode)).setMediaSourceFactory(ExoUtil.buildMediaSourceFactory()).build();
         exoPlayer.setAudioAttributes(AudioAttributes.DEFAULT, !Setting.isPlayWithOthers());
         exoPlayer.addAnalyticsListener(new EventLogger());
         exoPlayer.setHandleAudioBecomingNoisy(true);
@@ -729,9 +738,25 @@ public class Players implements Player.Listener, IMediaPlayer.Listener, ParseCal
         setPlaybackState(isPlaying() ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED);
     }
 
+    // 落后于直播窗口时直接跳回最新位置；1 分钟内超过 3 次则按普通错误处理
+    private boolean seekToLive() {
+        if (exoPlayer == null) return false;
+        long now = SystemClock.elapsedRealtime();
+        if (now - behindTime > 60 * 1000) {
+            behindTime = now;
+            behind = 0;
+        }
+        if (++behind > 3) return false;
+        exoPlayer.seekToDefaultPosition();
+        exoPlayer.prepare();
+        App.post(runnable, Constant.TIMEOUT_PLAY);
+        return true;
+    }
+
     @Override
     public void onPlayerError(@NonNull PlaybackException error) {
         Logger.t(TAG).e(error.errorCode + "," + url);
+        if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && seekToLive()) return;
         ErrorEvent.url(ExoUtil.getRetry(error.errorCode), error.errorCode);
     }
 
