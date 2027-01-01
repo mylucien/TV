@@ -56,9 +56,8 @@ public class Tbs {
     }
 
     public static void init() {
-        if (Setting.getParseWebView() == 0) return;
-        if (QbSdk.isTbsCoreInited()) return;
-        App.post(() -> tbsInit());
+        // X5 内核已裁剪，嗅探固定使用系统 WebView
+        QbSdk.forceSysWebView();
     }
 
     public static String url() {

@@ -67,8 +67,8 @@ public class CustomWebView extends WebView implements DialogInterface.OnDismissL
     }
 
     private static void initTbs() {
-        if (Setting.getParseWebView() == 0) QbSdk.forceSysWebView();
-        else QbSdk.unForceSysWebView();
+        // X5 内核已裁剪，固定使用系统 WebView
+        QbSdk.forceSysWebView();
     }
 
     private void showTbs() {
