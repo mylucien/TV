@@ -202,7 +202,9 @@ public class Live {
 
     public java.time.ZoneId getZoneId() {
         try {
-            return getTimeZone().isEmpty() ? java.time.ZoneId.systemDefault() : java.time.ZoneId.of(getTimeZone());
+            String zone = getTimeZone();
+            if (zone.isEmpty() && getEpg().contains("serverTimeZone=")) zone = android.net.Uri.parse(getEpg()).getQueryParameter("serverTimeZone");
+            return TextUtils.isEmpty(zone) ? java.time.ZoneId.systemDefault() : java.time.ZoneId.of(zone);
         } catch (Exception ignored) {
             return java.time.ZoneId.systemDefault();
         }

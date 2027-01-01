@@ -8,6 +8,7 @@ import com.google.common.net.HttpHeaders;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 
 import okhttp3.Response;
@@ -40,8 +41,8 @@ public class Download {
 
     private void doInBackground() {
         try {
-            Path.create(file);
             Response response = OkHttp.newCall(url).execute();
+            if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
             download(response.body().byteStream(), Double.parseDouble(response.header(HttpHeaders.CONTENT_LENGTH, "1")));
             if (callback != null) App.post(() -> callback.success(file));
         } catch (Exception e) {
@@ -50,8 +51,8 @@ public class Download {
     }
 
     private void download(InputStream is, double length) throws Exception {
-        FileOutputStream os = new FileOutputStream(file);
-        try (BufferedInputStream input = new BufferedInputStream(is)) {
+        File temp = Path.create(new File(file.getPath() + ".tmp"));
+        try (BufferedInputStream input = new BufferedInputStream(is); FileOutputStream os = new FileOutputStream(temp)) {
             byte[] buffer = new byte[4096];
             int readBytes;
             long totalBytes = 0;
@@ -62,6 +63,7 @@ public class Download {
                 if (callback != null) App.post(() -> callback.progress(progress));
             }
         }
+        if (!temp.renameTo(file)) throw new IOException("Rename failed");
     }
 
     public interface Callback {

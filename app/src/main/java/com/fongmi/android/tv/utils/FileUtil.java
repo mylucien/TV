@@ -67,13 +67,17 @@ public class FileUtil {
         }
     }
     public static void extractGzip(File target, File path) {
-        byte[] buffer = new byte[1024];
-        try (GZIPInputStream is = new GZIPInputStream(new BufferedInputStream(new FileInputStream(target))); BufferedOutputStream os = new BufferedOutputStream(new FileOutputStream(path))) {
+        byte[] buffer = new byte[16384];
+        File temp = new File(path.getPath() + ".tmp");
+        try (GZIPInputStream is = new GZIPInputStream(new BufferedInputStream(new FileInputStream(target))); BufferedOutputStream os = new BufferedOutputStream(new FileOutputStream(temp))) {
             int read;
             while ((read = is.read(buffer)) != -1) os.write(buffer, 0, read);
         } catch (Exception e) {
             e.printStackTrace();
+            temp.delete();
+            return;
         }
+        temp.renameTo(path);
     }
 
     public static void extractZip(File target, File path) {

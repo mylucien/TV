@@ -18,24 +18,41 @@ import com.github.catvod.utils.Path;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class LiveParser {
 
-    private static final Pattern CATCHUP_SOURCE = Pattern.compile(".*catchup-source=\"(.?|.+?)\".*");
-    private static final Pattern CATCHUP = Pattern.compile(".*catchup=\"(.?|.+?)\".*");
-    private static final Pattern TVG_NAME = Pattern.compile(".*tvg-name=\"(.?|.+?)\".*");
-    private static final Pattern TVG_LOGO = Pattern.compile(".*tvg-logo=\"(.?|.+?)\".*");
-    private static final Pattern TVG_URL = Pattern.compile(".*x-tvg-url=\"(.?|.+?)\".*");
-    private static final Pattern GROUP = Pattern.compile(".*group-title=\"(.?|.+?)\".*");
-    private static final Pattern NAME = Pattern.compile(".*,(.+?)$");
+    private static final String CATCHUP_SOURCE = "catchup-source=\"";
+    private static final String CATCHUP = "catchup=\"";
+    private static final String TVG_NAME = "tvg-name=\"";
+    private static final String TVG_LOGO = "tvg-logo=\"";
+    private static final String TVG_URL = "x-tvg-url=\"";
+    private static final String GROUP = "group-title=\"";
 
-    private static String extract(String line, Pattern pattern) {
-        Matcher matcher = pattern.matcher(line.trim());
-        if (matcher.matches()) return matcher.group(1);
+    private static String extract(String line, String key) {
+        for (int i = line.lastIndexOf(key); i >= 0; i = line.lastIndexOf(key, i - 1)) {
+            int start = i + key.length();
+            int end = line.indexOf('"', start);
+            if (end >= 0) return line.substring(start, end);
+        }
         return "";
+    }
+
+    private static String extractName(String line) {
+        String text = line.trim();
+        int i = text.lastIndexOf(',', text.length() - 2);
+        return i < 0 ? "" : text.substring(i + 1);
+    }
+
+    private static Channel find(Map<Group, Map<String, Channel>> index, Group group, String name) {
+        Map<String, Channel> channels = index.computeIfAbsent(group, k -> new HashMap<>());
+        Channel channel = channels.get(name);
+        if (channel != null) return channel;
+        channel = Channel.create(name);
+        group.getChannel().add(channel);
+        channels.put(name, channel);
+        return channel;
     }
 
     public static void start(Live live) throws Exception {
@@ -78,6 +95,7 @@ public class LiveParser {
         Setting setting = Setting.create();
         Catchup catchup = Catchup.create();
         Channel channel = Channel.create("");
+        Map<Group, Map<String, Channel>> index = new IdentityHashMap<>();
         for (String line : text.split("\n")) {
             if (Thread.interrupted()) break;
             if (setting.find(line)) {
@@ -88,7 +106,7 @@ public class LiveParser {
                 if (live.getEpg().isEmpty()) live.setEpg(extract(line, TVG_URL));
             } else if (line.startsWith("#EXTINF:")) {
                 Group group = live.find(Group.create(extract(line, GROUP), live.isPass()));
-                channel = group.find(Channel.create(extract(line, NAME)));
+                channel = find(index, group, extractName(line));
                 channel.setTvgName(extract(line, TVG_NAME));
                 channel.setLogo(extract(line, TVG_LOGO));
                 Catchup unknown = Catchup.create();
@@ -106,6 +124,7 @@ public class LiveParser {
 
     private static void txt(Live live, String text) {
         Setting setting = Setting.create();
+        Map<Group, Map<String, Channel>> channels = new IdentityHashMap<>();
         for (String line : text.split("\n")) {
             if (Thread.interrupted()) break;
             String[] split = line.split(",");
@@ -116,7 +135,7 @@ public class LiveParser {
             if (split.length > 1 && live.getGroups().isEmpty()) live.getGroups().add(Group.create());
             if (split.length > 1 && split[1].contains("://")) {
                 Group group = live.getGroups().get(live.getGroups().size() - 1);
-                Channel channel = group.find(Channel.create(split[0]));
+                Channel channel = find(channels, group, split[0]);
                 channel.addUrls(line.substring(index).split("#"));
                 setting.copy(channel);
             }

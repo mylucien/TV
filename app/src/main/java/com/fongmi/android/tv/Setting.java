@@ -526,14 +526,6 @@ public class Setting {
         return Prefers.getInt("language", LanguageUtil.locale());
     }
 
-    public static void putParseWebView(int key) {
-        Prefers.put("parse_webview", key);
-    }
-
-    public static int getParseWebView() {
-        return Prefers.getInt("parse_webview", 0);
-    }
-
     public static boolean isSiteSearch() {
         return Prefers.getBoolean("site_search", false);
     }
